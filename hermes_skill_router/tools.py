@@ -145,35 +145,19 @@ def skill_path(name: str) -> Optional[str]:
 
 
 def _host_lookup(name: str) -> Optional[str]:
-    """Resolve through the host lookup in whichever shape the running host ships.
+    """Resolve through the public host lookup, or ``None`` when it cannot resolve.
 
-    The host's ``skills_tool`` has carried two signatures: today's public ``locate_skill`` plus
-    ``skill_search_dirs``, and the earlier private ``_locate_skill`` plus ``_skill_search_dirs``.
-    The public shape is used whenever both its entry points import; a call that raises, and a
-    name the lookup refuses, both leave the row without a path. The private shape is the fallback
-    only for a host that does not export the public pair at all.
+    A supported Hermes exports ``skill_search_dirs`` and ``locate_skill``. A missing import,
+    a call that raises, and a name the lookup refuses all leave the row without a path rather
+    than raising out of the plugin.
     """
     try:
         from tools.skills_tool import locate_skill, skill_search_dirs
     except Exception:
-        locate_skill = None
-    if locate_skill is not None:
-        try:
-            roots, _active = skill_search_dirs()
-            error, _skill_dir, skill_md = locate_skill(name, None, roots)
-        except Exception:
-            logger.debug("skill search: the host lookup for %r failed", name, exc_info=True)
-            return None
-        if error is not None or skill_md is None:
-            return None
-        return str(skill_md)
-    try:
-        from tools.skills_tool import _locate_skill, _skill_search_dirs
-    except Exception:
         return None
     try:
-        project_dirs, all_dirs, _active = _skill_search_dirs()
-        error, _skill_dir, skill_md = _locate_skill(name, None, project_dirs, all_dirs)
+        roots, _active = skill_search_dirs()
+        error, _skill_dir, skill_md = locate_skill(name, None, roots)
     except Exception:
         logger.debug("skill search: the host lookup for %r failed", name, exc_info=True)
         return None

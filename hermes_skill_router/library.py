@@ -806,31 +806,20 @@ def _paths_path(cfg: Config, namespace: str = "") -> Optional[str]:
 def _active_roots() -> List[str]:
     """Return the host's active skill search roots, or an empty list when it cannot report them.
 
-    The host has carried two shapes of this call: the public ``skill_search_dirs`` pair and the
-    earlier private one. Both are read here for the cache namespace only, so a host that exports
-    neither scopes no map and behaves as before.
+    A supported Hermes exports ``skill_search_dirs``. The roots scope the saved path map to one
+    profile; a host that cannot report them scopes nothing and behaves as before. A missing
+    import or a failed call returns an empty list rather than raising out of the plugin.
     """
     try:
         from tools.skills_tool import skill_search_dirs
     except Exception:
-        skill_search_dirs = None
-    if skill_search_dirs is not None:
-        try:
-            roots, _active = skill_search_dirs()
-        except Exception:
-            logger.debug("skill index: the host skill roots failed", exc_info=True)
-            return []
-        return [str(root) for root in roots or ()]
-    try:
-        from tools.skills_tool import _skill_search_dirs
-    except Exception:
         return []
     try:
-        project_dirs, all_dirs, _active = _skill_search_dirs()
+        roots, _active = skill_search_dirs()
     except Exception:
         logger.debug("skill index: the host skill roots failed", exc_info=True)
         return []
-    return [str(root) for root in list(project_dirs or ()) + list(all_dirs or ())]
+    return [str(root) for root in roots or ()]
 
 
 def _roots_namespace() -> str:

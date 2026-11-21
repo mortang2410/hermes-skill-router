@@ -576,7 +576,8 @@ def test_a_refused_public_lookup_keeps_the_row_pathless(monkeypatch):
     assert tools_module.skill_path("missing") is None
 
 
-def test_skill_path_falls_back_to_the_private_host_lookup(monkeypatch):
+def test_a_private_only_host_lookup_keeps_the_row_pathless(monkeypatch):
+    """A host exposing only the old private helpers is unsupported; fail soft."""
     module = ModuleType("tools.skills_tool")
     module._skill_search_dirs = lambda: ([(1, Path("/project"))], [(1, Path("/all"))], Path("/all"))
     module._locate_skill = lambda name, category, project, every: (
@@ -586,4 +587,12 @@ def test_skill_path_falls_back_to_the_private_host_lookup(monkeypatch):
     )
     _fake_host(monkeypatch, module)
 
-    assert tools_module.skill_path("beta") == "/all/beta/SKILL.md"
+    assert tools_module.skill_path("beta") is None
+
+
+def test_no_private_host_lookup_is_imported():
+    """The private helper names must never return to the two lookup call sites."""
+    for module_file in ("tools.py", "library.py"):
+        source = (ROOT / "hermes_skill_router" / module_file).read_text(encoding="utf-8")
+        for name in ("_skill_search_dirs", "_locate_skill"):
+            assert name not in source, f"{name} reintroduced in {module_file}"
