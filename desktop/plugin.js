@@ -228,7 +228,10 @@ export default {
       const { data, error, isPending } = useQuery({
         queryFn: () => ctx.rest(ROUTE),
         queryKey: SUGGESTIONS_QUERY_KEY,
-        retry: false
+        retry: false,
+        staleTime: 0,
+        refetchOnMount: 'always',
+        refetchInterval: 5000
       })
       const missing = isMissingRoute(error)
       const failed = Boolean(error) && !missing
@@ -277,8 +280,12 @@ export default {
 
     // The rewrite broadcasts this after a record write; invalidating the query refetches a mounted
     // pane, so a routed turn lands without waiting for the next mount.
-    ctx.onEvent(UPDATED_EVENT, () => {
+    const invalidate = () => {
       void queryClient.invalidateQueries({ queryKey: SUGGESTIONS_QUERY_KEY })
-    })
+    }
+    // The rewrite broadcasts this after a record write; under a gateway/serve split that
+    // broadcast is a no-op, so also refresh on the session's own turn-complete event.
+    ctx.onEvent(UPDATED_EVENT, invalidate)
+    ctx.onEvent('message.complete', invalidate)
   }
 }
