@@ -22,6 +22,7 @@ shipped files rather than a Python re-implementation of their logic.
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
@@ -196,6 +197,39 @@ def test_the_route_normalizes_a_schema_1_record(tmp_path, plugin_api):
 
 def test_the_route_answers_idle_when_the_record_is_missing(tmp_path, plugin_api):
     assert plugin_api.answer(tmp_path / "nothing-here.json") == {"status": "idle", "names": []}
+
+
+def test_the_route_survives_a_plugin_module_reload(tmp_path, plugin_api):
+    """A reloaded package must not pair with the stale display module it replaced.
+
+    The route caches the display module; a plugin reload replaces the package and its Config
+    class. The answer must still read a record when given a Config from the new copy.
+    """
+    path = write_record(tmp_path / "suggestions.json")
+    display, package = plugin_api._display_module()
+    saved = {
+        name: module
+        for name, module in sys.modules.items()
+        if name == "hermes_skill_router" or name.startswith("hermes_skill_router.")
+    }
+    try:
+        for name in saved:
+            sys.modules.pop(name, None)
+        fresh_package = importlib.import_module("hermes_skill_router")
+        fresh_display = importlib.import_module("hermes_skill_router.display")
+        assert fresh_display.Config is not display.Config
+        assert display.read(fresh_package.load({"suggestionsPath": str(path)})) == read(path)
+        resolved_display, resolved_package = plugin_api._display_module()
+        assert resolved_display.Config is resolved_package.Config
+    finally:
+        for name in [
+            name
+            for name in list(sys.modules)
+            if name == "hermes_skill_router" or name.startswith("hermes_skill_router.")
+        ]:
+            sys.modules.pop(name, None)
+        sys.modules.update(saved)
+    assert package.load is not None
 
 
 @pytest.mark.parametrize(

@@ -83,7 +83,10 @@ def path_for(target: Target) -> Optional[str]:
     expanded so a configured default works from any working directory, and an empty path means the
     record is disabled, which reads and writes as idle.
     """
-    raw = target.suggestions_path if isinstance(target, Config) else target
+    # Duck-typed on purpose: a Config built by another imported copy of this package (a plugin
+    # reload leaves the route holding the previous module) has the same fields but a different
+    # class, so an isinstance check would turn a valid Config into an idle read.
+    raw = getattr(target, "suggestions_path", target)
     if not isinstance(raw, str):
         try:
             raw = os.fspath(raw)  # type: ignore[arg-type]
@@ -181,7 +184,7 @@ def read(target: Target) -> Optional[Dict[str, Any]]:
     the file: the setting is authoritative for the route and the desktop pane, so a leftover record
     that survives a refused removal still cannot reach them.
     """
-    if isinstance(target, Config) and not target.show_suggestions:
+    if hasattr(target, "show_suggestions") and not target.show_suggestions:
         return None
     path = path_for(target)
     if path is None:

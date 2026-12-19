@@ -98,13 +98,22 @@ def _display_module() -> Tuple[Any, Any]:
     if _DISPLAY is not None:
         package = sys.modules.get(_DISPLAY.__package__ or "")
         if package is not None and hasattr(package, "load"):
-            return _DISPLAY, package
+            # Resolve the display module from the package's own namespace: a plugin reload
+            # replaces the package (and its Config class) while the cached module object stays
+            # behind, and pairing the stale module with the new package makes isinstance checks
+            # on Config fail.
+            current = sys.modules.get(f"{package.__name__}.display")
+            if current is not None:
+                _DISPLAY = current
+                return current, package
     for name, module in list(sys.modules.items()):
         if name == "hermes_skill_router.display" or name.endswith(".hermes_skill_router.display"):
             package = sys.modules.get(module.__package__ or "")
             if package is not None and hasattr(package, "load"):
-                _DISPLAY = module
-                return module, package
+                current = sys.modules.get(f"{package.__name__}.display")
+                if current is not None:
+                    _DISPLAY = current
+                    return current, package
     root = str(PLUGIN_ROOT)
     if root not in sys.path:
         sys.path.insert(0, root)
