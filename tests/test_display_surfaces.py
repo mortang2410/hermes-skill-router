@@ -951,7 +951,10 @@ def test_the_desktop_half_registers_one_right_hand_pane(desktop):
         "id": "skills-routed",
         "title": "Skills routed",
     }
-    assert desktop["events"] == ["plugin.hermes-skill-router.suggestions.updated"]
+    assert desktop["events"] == [
+        "plugin.hermes-skill-router.suggestions.updated",
+        "message.complete",
+    ]
     assert desktop["queryKey"] == ["hermes-skill-router", "suggestions"]
 
 
